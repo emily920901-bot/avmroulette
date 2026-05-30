@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>聯合領域：命運的童話棋盤 (6x6 致死版)</title>
+    <style>
+        body {
+            background-color: #120c1f;
+            color: #d1a3ff;
+            font-family: 'Microsoft JhengHei', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 0;
+            padding: 20px;
+        }
+        h1 { margin-bottom: 5px; color: #ff79c6; text-shadow: 0 0 10px rgba(255,121,198,0.5); }
+        h2 { margin-top: 0; color: #ff5555; font-size: 16px; text-shadow: 0 0 5px rgba(255,85,85,0.8); }
+        
+        #hud {
+            display: flex;
+            justify-content: space-between;
+            width: 420px;
+            margin-bottom: 10px;
+            font-weight: bold;
+            font-size: 1.1em;
+        }
+        .hp-bar { color: #ff5555; }
+
+        #status-panel {
+            background-color: #1e1b29;
+            padding: 15px;
+            border-radius: 8px;
+            border: 2px solid #ff79c6;
+            margin-bottom: 20px;
+            text-align: center;
+            min-height: 90px;
+            width: 400px;
+            color: #fff;
+            box-shadow: 0 0 15px rgba(255, 79, 198, 0.2);
+        }
+        .highlight { color: #ff79c6; font-weight: bold; font-size: 1.2em; }
+        
+        /* 調整為 6x6 棋盤，格子放大至 60px 增加壓迫感 */
+        #grid {
+            display: grid;
+            grid-template-columns: repeat(6, 60px);
+            grid-template-rows: repeat(6, 60px);
+            gap: 4px;
+            background-color: #282a36;
+            padding: 10px;
+            border-radius: 10px;
+            box-shadow: 0 0 35px rgba(255, 85, 85, 0.4);
+        }
+        .cell {
+            background-color: #383a59;
+            width: 60px;
+            height: 60px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 1.5em;
+            color: white;
+            transition: all 0.3s;
+            position: relative;
+        }
+        .cell:hover { background-color: #44475a; }
+        .cell.selected { background-color: #50fa7b; color: #282a36; border: 3px solid #55efc4; box-sizing: border-box; }
+        
+        /* 蔚霖的機會格 (童話包裝) */
+        .cell.chance-grid {
+            background-color: #ff79c6 !important;
+            animation: pulse 1.2s infinite;
+        }
+        @keyframes pulse {
+            0% { box-shadow: inset 0 0 2px #fff; }
+            50% { box-shadow: inset 0 0 20px #fff; }
+            100% { box-shadow: inset 0 0 2px #fff; }
+        }
+
+        /* 玩家棋子適應 60px 的格子 */
+        .player {
+            width: 34px;
+            height: 34px;
+            background-color: #f1fa8c;
+            border-radius: 50%;
+            position: absolute;
+            box-shadow: 0 0 20px #f1fa8c;
+            z-index: 10;
+            border: 3px solid #282a36;
+        }
+
+        /* 熬鐮的五行轟炸特效 */
+        .atk-metal { background-color: #f8f8f2 !important; color: black; }
+        .atk-wood { background-color: #50fa7b !important; color: black; }
+        .atk-water { background-color: #8be9fd !important; color: black; }
+        .atk-fire { background-color: #ff5555 !important; }
+        .atk-earth { background-color: #ffb86c !important; color: black; }
+        .target-center { border: 4px solid #fff; box-sizing: border-box; }
+
+        /* 對話框/命運抉擇 */
+        #choice-modal {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: #1e1b29;
+            border: 3px solid #ff79c6;
+            padding: 25px;
+            border-radius: 12px;
+            z-index: 100;
+            text-align: center;
+            box-shadow: 0 0 40px rgba(0,0,0,0.9);
+            width: 320px;
+        }
+        #choice-modal h3 { margin-top: 0; color: #ff79c6; font-size: 1.3em;}
+        .modal-btn {
+            background-color: #ff79c6;
+            color: #120c1f;
+            border: none;
+            padding: 10px 20px;
+            margin: 10px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 1em;
+        }
+        .modal-btn.ignore { background-color: #6272a4; color: #fff; }
+
+        button#start-btn {
+            margin-top: 25px;
+            padding: 12px 35px;
+            font-size: 18px;
+            background-color: #ff5555;
+            color: #fff;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            box-shadow: 0 0 15px rgba(255,85,85,0.5);
+            transition: 0.3s;
+        }
+        button#start-btn:hover:not(:disabled) { background-color: #ff3333; }
+        button#start-btn:disabled { background-color: #44475a; color: #6272a4; cursor: not-allowed; box-shadow: none; }
+    </style>
+</head>
+<body>
+
+    <h1>🔮 聯合領域：命運的童話棋盤 🎲</h1>
+    <h2>☠️ 熬鐮 × 蔚霖 精神絞肉機 (6x6 致死版) ☠️</h2>
+    
+    <div id="hud">
+        <span class="hp-bar">❤️ 挑戰者 HP: <span id="hp-val">100</span> / 100</span>
+        <span style="color: #bd93f9;">⏳ 回合: <span id="round-val">0</span> / 5</span>
+    </div>
+
+    <div id="status-panel">
+        <h3 id="step-title" style="margin: 0 0 5px 0; color: #8be9fd;">階段一：設定死線步法</h3>
+        <p id="step-desc" style="margin: 0;">請在下方 6x6 的死亡棋盤中，點擊選擇 <span class="highlight">5</span> 個格子作為移動路徑。</p>
+    </div>
+
+    <div id="grid"></div>
+
+    <button id="start-btn" disabled>強制進入死亡輪盤</button>
+
+    <!-- 蔚霖的精神干擾彈窗 -->
+    <div id="choice-modal">
+        <h3 id="modal-item-name">🍎 發現了童話道具！</h3>
+        <p id="modal-item-desc">這看起來是一個好東西...</p>
+        <button class="modal-btn" id="btn-accept">觸碰 / 食用</button>
+        <button class="modal-btn ignore" id="btn-ignore">理智抵抗 (繞過)</button>
+    </div>
+
+    <script>
+        const grid = document.getElementById('grid');
+        const statusTitle = document.getElementById('step-title');
+        const statusDesc = document.getElementById('step-desc');
+        const startBtn = document.getElementById('start-btn');
+        const hpVal = document.getElementById('hp-val');
+        const roundVal = document.getElementById('round-val');
+        
+        const choiceModal = document.getElementById('choice-modal');
+        const modalItemName = document.getElementById('modal-item-name');
+        const modalItemDesc = document.getElementById('modal-item-desc');
+        const btnAccept = document.getElementById('btn-accept');
+        const btnIgnore = document.getElementById('btn-ignore');
+        
+        // 核心設定改為 6x6 (36格極限空間)
+        const size = 6;
+        let selectedCells = [];
+        let cells = [];
+        let playerHP = 100;
+        let chanceGrids = [];
+
+        const elements = [
+            { name: '金 (單格·銳利貫穿)', class: 'atk-metal', dmg: 30 },
+            { name: '木 (大十字·寄生束縛)', class: 'atk-wood', dmg: 20 },
+            { name: '水 (大X·凍結遲緩)', class: 'atk-water', dmg: 20 },
+            { name: '火 (田字·烈焰爆裂)', class: 'atk-fire', dmg: 25 },
+            { name: '土 (單格·重力巨岩)', class: 'atk-earth', dmg: 35 }
+        ];
+        const shapes = ['單格', '大十字', '田字 (3x3)', '大X'];
+
+        const fairyTraps = [
+            { name: '🍎 白雪公主的紅蘋果', fake: '散發甜香的蘋果，能回復體力？', realTrue: '真補給！真的是高級傷藥。', realFalse: '幻覺破滅！裡面混滿了生鏽短刀與毒液！', effect: -30 },
+            { name: '🥿 灰姑娘的玻璃鞋', fake: '閃閃發光的玻璃鞋，能獲得加速護盾？', realTrue: '真補給！獲得了輕盈的風之護佑。', realFalse: '幻覺破滅！這是一具高壓捕獸夾！', effect: -25 },
+            { name: '🧪 奇境愛麗絲的縮小藥水', fake: '精緻的藥水瓶，寫著「喝我」，能恢復狀態？', realTrue: '真補給！身體輕量化，成功止血。', realFalse: '幻覺破滅！這是一瓶濃硫酸！', effect: -35 },
+            { name: '🧵 睡美人的紡錘線', fake: '柔軟的金絲線，可以當作緊急繃帶？', realTrue: '真補給！傷口奇蹟般癒合了。', realFalse: '幻覺破滅！這是能切斷動脈的削骨鋼線！', effect: -20 }
+        ];
+
+        // 1. 初始化 6x6 棋盤
+        for (let y = 0; y < size; y++) {
+            for (let x = 0; x < size; x++) {
+                const cell = document.createElement('div');
+                cell.className = 'cell';
+                cell.dataset.x = x;
+                cell.dataset.y = y;
+                cell.addEventListener('click', () => selectCell(cell, x, y));
+                grid.appendChild(cell);
+                cells.push(cell);
+            }
+        }
+
+        function selectCell(cell, x, y) {
+            if (selectedCells.length >= 5 || cell.classList.contains('selected')) return;
+            
+            selectedCells.push({x, y, cell});
+            cell.classList.add('selected');
+            cell.innerText = selectedCells.length;
+            statusDesc.innerHTML = `已規劃死線步法： <span class="highlight">${selectedCells.length} / 5</span> 格`;
+
+            if (selectedCells.length === 5) {
+                startBtn.disabled = false;
+                statusDesc.innerHTML = "步法規劃完畢！點擊下方按鈕強制進入回合戰。";
+                generateChanceGrids();
+            }
+        }
+
+        // 6x6 (36格) 版圖，陷阱數量設定為 5 個保持高壓密度
+        function generateChanceGrids() {
+            while(chanceGrids.length < 5) {
+                const rx = Math.floor(Math.random() * size);
+                const ry = Math.floor(Math.random() * size);
+                if(rx === selectedCells[0].x && ry === selectedCells[0].y) continue;
+                if(!chanceGrids.some(g => g.x === rx && g.y === ry)) {
+                    chanceGrids.push({x: rx, y: ry});
+                    const targetCell = cells.find(c => parseInt(c.dataset.x) === rx && parseInt(c.dataset.y) === ry);
+                    if(targetCell && !targetCell.classList.contains('selected')) {
+                        targetCell.classList.add('chance-grid');
+                    }
+                }
+            }
+        }
+
+        const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+        function updateHP(amount) {
+            playerHP += amount;
+            if (playerHP > 100) playerHP = 100;
+            if (playerHP < 0) playerHP = 0;
+            hpVal.innerText = playerHP;
+            if(playerHP <= 0) { hpVal.style.color = '#ff5555'; }
+        }
+
+        function clearBoardEffects() {
+            cells.forEach(c => {
+                const cx = parseInt(c.dataset.x);
+                const cy = parseInt(c.dataset.y);
+                c.className = 'cell';
+                if (c.innerText === '') c.innerHTML = '';
+                
+                const selIndex = selectedCells.findIndex(s => s.cell === c);
+                if (selIndex !== -1) {
+                    c.classList.add('selected');
+                    c.innerText = selIndex + 1;
+                }
+                if (chanceGrids.some(g => g.x === cx && g.y === cy)) {
+                    if (selIndex === -1 || c.querySelector('.player')) {
+                        c.classList.add('chance-grid');
+                    }
+                }
+            });
+        }
+
+        startBtn.addEventListener('click', async () => {
+            startBtn.disabled = true;
+            
+            for (let i = 0; i < 5; i++) {
+                if (playerHP <= 0) break;
+                
+                clearBoardEffects();
+                roundVal.innerText = i + 1;
+                
+                const currentMove = selectedCells[i];
+                cells.forEach(c => { const p = c.querySelector('.player'); if(p) c.removeChild(p); });
+                
+                const playerPiece = document.createElement('div');
+                playerPiece.className = 'player';
+                currentMove.cell.appendChild(playerPiece);
+                currentMove.cell.classList.remove('chance-grid');
+
+                statusTitle.innerText = `🔮 輪迴第 ${i + 1} 步`;
+                statusDesc.innerText = `你移動到了指定的第 ${i + 1} 格。`;
+                await sleep(1000);
+
+                const isOnChance = chanceGrids.some(g => g.x === currentMove.x && g.y === currentMove.y);
+                if (isOnChance) {
+                    const trap = fairyTraps[Math.floor(Math.random() * fairyTraps.length)];
+                    modalItemName.innerText = trap.name;
+                    modalItemDesc.innerText = trap.fake;
+                    choiceModal.style.display = 'block';
+
+                    const choice = await waitForPlayerChoice();
+                    choiceModal.style.display = 'none';
+
+                    if (choice === 'accept') {
+                        const isTrueGood = Math.random() < 0.3;
+                        if (isTrueGood) {
+                            statusTitle.innerText = `✨ 命運：生`;
+                            statusDesc.innerHTML = `<span style="color:#50fa7b">${trap.realTrue} (HP +20)</span>`;
+                            updateHP(20);
+                        } else {
+                            statusTitle.innerText = `💀 命運：死`;
+                            statusDesc.innerHTML = `<span style="color:#ff5555">${trap.realFalse} (HP ${trap.effect})</span>`;
+                            updateHP(trap.effect);
+                        }
+                    } else {
+                        statusTitle.innerText = `👁️ 理智抵抗`;
+                        statusDesc.innerText = `你咬緊牙關，看穿這可能是幻覺，選擇無視眼前的誘惑。`;
+                    }
+                    await sleep(2500);
+                }
+
+                if (playerHP <= 0) break;
+
+                statusTitle.innerText = `🎲 熬鐮的輪盤轉動中...`;
+                statusDesc.innerText = `在無處可逃的空間中，毀滅正在鎖定...`;
+                await sleep(1500);
+
+                const tX = Math.floor(Math.random() * size);
+                const tY = Math.floor(Math.random() * size);
+                const shape = shapes[Math.floor(Math.random() * shapes.length)];
+                const element = elements[Math.floor(Math.random() * elements.length)];
+
+                statusTitle.innerText = `💥 輪盤落彈！`;
+                statusDesc.innerHTML = `範圍：<span style="color:#f1fa8c">${shape}</span> | 屬性：<span style="color:#ff79c6">${element.name}</span>`;
+
+                let isHitByAtk = false;
+
+                cells.forEach(c => {
+                    const cx = parseInt(c.dataset.x);
+                    const cy = parseInt(c.dataset.y);
+                    let affected = false;
+
+                    if (shape === '單格') { affected = (cx === tX && cy === tY); }
+                    else if (shape === '大十字') { affected = (cx === tX || cy === tY); }
+                    else if (shape === '田字 (3x3)') { affected = (Math.abs(cx - tX) <= 1 && Math.abs(cy - tY) <= 1); }
+                    else if (shape === '大X') { affected = (Math.abs(cx - tX) === Math.abs(cy - tY)); }
+
+                    if (affected) {
+                        c.classList.add(element.class);
+                        if (cx === tX && cy === tY) c.classList.add('target-center');
+                        if (cx === currentMove.x && cy === currentMove.y) { isHitByAtk = true; }
+                    }
+                });
+
+                if (isHitByAtk) {
+                    statusDesc.innerHTML += `<br><span style="color: #ff5555; font-size: 1.3em; font-weight: bold;">遭受五行重創！ HP -${element.dmg}</span>`;
+                    updateHP(-element.dmg);
+                } else {
+                    statusDesc.innerHTML += `<br><span style="color: #50fa7b; font-size: 1.1em;">💨 奇蹟般閃過五行轟炸。</span>`;
+                }
+
+                await sleep(3500);
+            }
+
+            if (playerHP > 0) {
+                statusTitle.innerText = `🎉 領域破解！`;
+                statusTitle.style.color = '#50fa7b';
+                statusDesc.innerHTML = `你成功在極限的 6x6 絞肉機內撐過了5個回合！<br>殘存HP: <span class="highlight">${playerHP}</span>。`;
+            } else {
+                statusTitle.innerText = `💀 精神崩潰 / 陣亡`;
+                statusTitle.style.color = '#ff5555';
+                statusDesc.innerHTML = `你的HP已歸零。你陷入了無盡的黑童話輪迴中...<br>重新整理網頁可再度挑戰。`;
+            }
+        });
+
+        function waitForPlayerChoice() {
+            return new Promise((resolve) => {
+                btnAccept.onclick = () => resolve('accept');
+                btnIgnore.onclick = () => resolve('ignore');
+            });
+        }
+    </script>
+</body>
+</html>
